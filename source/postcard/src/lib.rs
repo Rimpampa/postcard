@@ -6,6 +6,9 @@
 mod de;
 
 pub mod fixint;
+#[cfg(feature = "max-size")]
+#[cfg_attr(docsrs, doc(cfg(feature = "max-size")))]
+pub mod max_size;
 mod ser;
 pub use postcard_core::varint;
 

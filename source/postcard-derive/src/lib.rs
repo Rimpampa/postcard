@@ -1,5 +1,7 @@
 use syn::{DeriveInput, parse_macro_input};
 
+#[cfg(feature = "max-size")]
+mod max_size;
 mod schema;
 
 /// Derive the `postcard_schema::Schema` trait for a struct or enum.
@@ -7,6 +9,16 @@ mod schema;
 pub fn derive_schema(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = parse_macro_input!(item as DeriveInput);
     schema::do_derive_schema(input)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Derive the `postcard::max_size::MaxSize` trait for a struct or enum.
+#[cfg(feature = "max-size")]
+#[proc_macro_derive(MaxSize)]
+pub fn derive_max_size(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let input = parse_macro_input!(item as DeriveInput);
+    max_size::do_derive_max_size(input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

@@ -27,6 +27,11 @@ rustdoc-args = ["--cfg", "docsrs"]
 version = "1.0.0-rc.2"
 path = "../postcard-core"
 
+[dependencies.postcard-derive]
+version = "0.4.0-rc.2"
+path = "../postcard-derive"
+optional = true
+
 [dependencies.serde_core_v1]
 package = "serde_core"
 version = "1.0.228"
@@ -36,8 +41,15 @@ default-features = false
 version = "1"
 optional = true
 
+[dependencies.typenum]
+version = "1.20"
+default-features = false
+features = ["const-generics"]
+optional = true
+
 [dev-dependencies]
 serde = { version = "1.0.228", features = ["derive"] }
+hybrid-array = "0.4.15"
 
 [features]
 default = []
@@ -45,3 +57,7 @@ std = ["postcard-core/alloc"]
 alloc = ["postcard-core/alloc"]
 
 defmt-v1 = ["dep:defmt", "postcard-core/defmt-v1"]
+# Type-level maximum serialized size calculation.
+max-size = ["dep:typenum"]
+# `#[derive(MaxSize)]` for user types.
+max-size-derive = ["max-size", "dep:postcard-derive", "postcard-derive/max-size"]
