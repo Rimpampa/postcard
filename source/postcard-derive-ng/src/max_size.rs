@@ -1,9 +1,6 @@
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
-use syn::{
-    parse_macro_input, parse_quote, spanned::Spanned, Data, DeriveInput, Fields, GenericParam,
-    Generics,
-};
+use syn::{parse_macro_input, parse_quote, spanned::Spanned, Data, DeriveInput, Fields, Generics};
 
 pub fn do_derive_max_size(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = parse_macro_input!(item as DeriveInput);
@@ -11,8 +8,11 @@ pub fn do_derive_max_size(item: proc_macro::TokenStream) -> proc_macro::TokenStr
     let span = input.span();
     let name = input.ident;
 
-    // Add a bound `T: MaxSize` to every type parameter T.
-    let generics = add_trait_bounds(input.generics);
+    // Add a `FieldTy: MaxSize` bound for every field type. This is more precise
+    // than bounding every generic parameter: for a field like `T::Type`, we need
+    // `T::Type: MaxSize`, not `T: MaxSize`.
+    let mut generics = input.generics;
+    add_field_bounds(&mut generics, &input.data);
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let sum = max_size_sum(&input.data, span).unwrap_or_else(syn::Error::into_compile_error);
@@ -26,16 +26,28 @@ pub fn do_derive_max_size(item: proc_macro::TokenStream) -> proc_macro::TokenStr
     expanded.into()
 }
 
-/// Add a bound `T: MaxSize` to every type parameter T.
-fn add_trait_bounds(mut generics: Generics) -> Generics {
-    for param in &mut generics.params {
-        if let GenericParam::Type(ref mut type_param) = *param {
-            type_param
-                .bounds
-                .push(parse_quote!(::postcard2::experimental::max_size::MaxSize));
+/// Add a `FieldTy: MaxSize` bound for every field type in the type.
+fn add_field_bounds(generics: &mut Generics, data: &Data) {
+    match data {
+        Data::Struct(data) => add_bounds_for_fields(generics, &data.fields),
+        Data::Enum(data) => {
+            for variant in &data.variants {
+                add_bounds_for_fields(generics, &variant.fields);
+            }
         }
+        // Unions are rejected later by `max_size_sum`.
+        Data::Union(_) => {}
     }
-    generics
+}
+
+fn add_bounds_for_fields(generics: &mut Generics, fields: &Fields) {
+    for field in fields {
+        let ty = &field.ty;
+        generics
+            .make_where_clause()
+            .predicates
+            .push(parse_quote!(#ty: ::postcard2::experimental::max_size::MaxSize));
+    }
 }
 
 /// Generate a constant expression that sums up the maximum size of the type.

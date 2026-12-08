@@ -51,6 +51,53 @@ mod tests {
         }
     }
 
+    #[test]
+    fn test_associated_type() {
+        trait Trait {
+            type Type;
+        }
+
+        #[allow(dead_code)]
+        struct Small;
+
+        impl Trait for Small {
+            type Type = u16;
+        }
+
+        #[allow(dead_code)]
+        struct Large;
+
+        impl Trait for Large {
+            type Type = u32;
+        }
+
+        #[allow(dead_code)]
+        #[derive(MaxSize)]
+        struct Foo<T: Trait> {
+            field: T::Type,
+        }
+
+        assert_eq!(Foo::<Small>::POSTCARD_MAX_SIZE, 3);
+        assert_eq!(Foo::<Large>::POSTCARD_MAX_SIZE, 5);
+    }
+
+    #[test]
+    fn test_unused_generic_parameter() {
+        use core::marker::PhantomData;
+
+        #[allow(dead_code)]
+        struct NotMaxSize;
+
+        #[allow(dead_code)]
+        #[derive(MaxSize)]
+        struct Foo<T> {
+            value: u16,
+            marker: PhantomData<T>,
+        }
+
+        assert_eq!(Foo::<NotMaxSize>::POSTCARD_MAX_SIZE, 3);
+    }
+
     #[cfg(feature = "heapless")]
     #[test]
     fn test_vec_edge_cases() {
